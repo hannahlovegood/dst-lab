@@ -1,0 +1,655 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DST Lab · 看着钱凭空出现</title>
+<style>
+  :root{
+    --bg:#0e1116; --panel:#161b22; --panel2:#1c2230; --ink:#e6edf3; --mut:#8b949e;
+    --line:#2a313c; --blue:#58a6ff; --green:#3fb950; --red:#f85149; --amber:#e3b341;
+    --shadow:0 1px 0 rgba(255,255,255,.03),0 8px 30px rgba(0,0,0,.35);
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB",system-ui,sans-serif;
+  }
+  @media (prefers-color-scheme:light){
+    :root{--bg:#f6f8fa;--panel:#ffffff;--panel2:#f0f3f7;--ink:#1f2328;--mut:#656d76;
+      --line:#d7dee6;--shadow:0 1px 2px rgba(31,35,40,.08),0 8px 24px rgba(31,35,40,.08);}
+  }
+  :root[data-theme="dark"]{--bg:#0e1116;--panel:#161b22;--panel2:#1c2230;--ink:#e6edf3;--mut:#8b949e;--line:#2a313c;}
+  :root[data-theme="light"]{--bg:#f6f8fa;--panel:#ffffff;--panel2:#f0f3f7;--ink:#1f2328;--mut:#656d76;--line:#d7dee6;
+      --shadow:0 1px 2px rgba(31,35,40,.08),0 8px 24px rgba(31,35,40,.08);}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);
+    line-height:1.6;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:920px;margin:0 auto;padding:40px 20px 80px}
+  h1{font-size:clamp(26px,5vw,40px);line-height:1.15;margin:.2em 0 .1em;letter-spacing:-.02em}
+  h2{font-size:20px;margin:0 0 4px;letter-spacing:-.01em}
+  .kicker{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--blue);margin-bottom:10px}
+  .lede{font-size:17px;color:var(--mut);max-width:62ch}
+  .lede b{color:var(--ink);font-weight:600}
+  section{margin-top:34px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;box-shadow:var(--shadow)}
+  .sub{color:var(--mut);font-size:14px;margin:2px 0 0}
+  /* tabs */
+  .tabs{display:flex;gap:8px;margin:14px 0 16px;flex-wrap:wrap}
+  .tab{font-family:var(--sans);font-size:14px;border:1px solid var(--line);background:var(--panel2);
+    color:var(--mut);border-radius:999px;padding:8px 16px;cursor:pointer;transition:.15s}
+  .tab.on{color:var(--ink);border-color:var(--blue);background:color-mix(in srgb,var(--blue) 14%,transparent)}
+  .tab:hover{color:var(--ink)}
+  /* stage */
+  .stage{display:grid;grid-template-columns:1fr 260px;gap:18px}
+  @media (max-width:680px){.stage{grid-template-columns:1fr}}
+  .mscbox{background:var(--panel2);border:1px solid var(--line);border-radius:12px;overflow:auto}
+  svg{display:block;width:100%;height:auto}
+  .side{display:flex;flex-direction:column;gap:12px}
+  .acct{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .acct .lab{font-family:var(--mono);font-size:12px;color:var(--mut)}
+  .acct .val{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;transition:color .2s}
+  .acct .val.flash{animation:flash .6s}
+  @keyframes flash{0%{color:var(--amber)}100%{}}
+  .total{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;text-align:center}
+  .total .val{font-size:34px;font-weight:800;font-variant-numeric:tabular-nums}
+  .total.bad{border-color:var(--red);background:color-mix(in srgb,var(--red) 12%,transparent)}
+  .total.bad .val{color:var(--red)}
+  .total.good{border-color:var(--green)}
+  .total .lab{font-family:var(--mono);font-size:11px;color:var(--mut);letter-spacing:.1em}
+  .controls{display:flex;gap:8px;align-items:center;margin-top:14px;flex-wrap:wrap}
+  button.ctl{font-family:var(--sans);font-size:14px;font-weight:600;border:1px solid var(--line);
+    background:var(--panel2);color:var(--ink);border-radius:9px;padding:9px 16px;cursor:pointer}
+  button.ctl.primary{background:var(--blue);border-color:var(--blue);color:#08111f}
+  button.ctl:disabled{opacity:.4;cursor:default}
+  .caption{margin-top:14px;font-family:var(--mono);font-size:13px;color:var(--ink);min-height:2.6em;
+    background:var(--panel2);border:1px solid var(--line);border-left:3px solid var(--blue);border-radius:8px;padding:10px 12px}
+  .caption.bad{border-left-color:var(--red)}
+  .caption .t{color:var(--mut)}
+  /* shrink */
+  .shrink{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px;margin-top:6px}
+  @media (max-width:560px){.shrink{grid-template-columns:1fr;text-align:center}}
+  .blob{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:16px;text-align:center}
+  .blob .big{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
+  .blob.mini{border-color:var(--green)}
+  .blob .cap{font-size:12px;color:var(--mut);font-family:var(--mono)}
+  .arrow{font-size:26px;color:var(--mut);text-align:center}
+  /* bars */
+  .bar{margin:12px 0}
+  .bar .row{display:flex;justify-content:space-between;font-size:14px;margin-bottom:5px}
+  .bar .row .n{font-family:var(--mono);color:var(--mut)}
+  .track{height:12px;background:var(--panel2);border:1px solid var(--line);border-radius:999px;overflow:hidden}
+  .fill{height:100%;border-radius:999px;transition:width .9s cubic-bezier(.2,.7,.2,1)}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--mut);font-family:var(--mono);margin-top:8px}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:middle}
+  code{font-family:var(--mono);font-size:.92em;background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:1px 6px}
+  .foot{margin-top:40px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:18px}
+  .foot b{color:var(--ink)}
+  .pill{display:inline-block;font-family:var(--mono);font-size:11px;color:var(--mut);border:1px solid var(--line);border-radius:999px;padding:2px 9px;margin-left:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="kicker">Deterministic Simulation Testing</div>
+  <h1>看着钱凭空出现</h1>
+  <p class="lede">分布式系统里最要命的 bug 都是<b>时序 bug</b>：某条消息恰好丢了、某个节点恰好在两步之间崩了——线上必然发生，测试里几乎撞不到，撞到了也无法复现。<br><br>
+  确定性模拟测试把这件事反过来：<b>把时间、随机、丢包、宕机全部收进一个整数种子</b>。于是一次崩溃就是一个你能揣兜里的整数，同种子永远重放出逐字节一致的执行。下面每一个数字，都是一个真实的 Python 模拟器现算出来的。</p>
+
+  <!-- ============ PLAYER ============ -->
+  <section class="card">
+    <h2>1 · 亲眼看一次违规 <span class="pill" id="seedpill"></span></h2>
+    <p class="sub">一个 4 账户、共 400 元的分布式银行。唯一不变量：<b>钱守恒</b>。下面是搜索撞到、又被自动缩到最小的失败场景——按“下一步”走完它。</p>
+    <div class="tabs" id="tabs"></div>
+
+    <div class="stage">
+      <div class="mscbox"><svg id="msc" viewBox="0 0 480 400" preserveAspectRatio="xMidYMin meet" aria-label="message sequence chart"></svg></div>
+      <div class="side" id="side"></div>
+    </div>
+
+    <div class="controls">
+      <button class="ctl" id="reset">↺ 重置</button>
+      <button class="ctl" id="prev">‹ 上一步</button>
+      <button class="ctl primary" id="next">下一步 ›</button>
+      <button class="ctl" id="play">▶ 自动播放</button>
+    </div>
+    <div class="caption" id="caption"></div>
+  </section>
+
+  <!-- ============ SHRINK ============ -->
+  <section class="card">
+    <h2>2 · 为什么“缩小”是灵魂</h2>
+    <p class="sub">搜索撞到的是一团乱麻。因为每次执行都是一个可确定重放的对象，缩小就成了对它做 delta-debugging：每次删一个元素，还失败就保留，直到删掉任何一个 bug 都会消失。</p>
+    <div class="shrink" id="shrink"></div>
+    <p class="sub" id="shrinknote" style="margin-top:14px"></p>
+  </section>
+
+  <!-- ============ RATES ============ -->
+  <section class="card">
+    <h2>3 · 三个版本，几千个种子的实测</h2>
+    <p class="sub">同一套 DST 跑遍每个协议版本，数出有多少种子打破守恒。修复的递进：幂等键挡住丢包，持久化日志 + 崩溃恢复才挡住宕机。</p>
+    <div id="bars"></div>
+    <div class="legend">
+      <span><span class="dot" style="background:var(--red)"></span>违规种子（bug 触发）</span>
+      <span><span class="dot" style="background:var(--green)"></span>守恒（干净）</span>
+    </div>
+  </section>
+
+  <div class="foot">
+    <b>DST Lab</b> — 零依赖 Python 3.9，<code>python3 run.py</code> 看完整叙事，<code>python3 selftest.py</code> 验证这套工具自己是对的（12 项断言全绿）。
+    引擎 <code>engine.py</code> 的铁律：全系统的不确定性只有一个来源，没有真实时钟、没有线程、没有一处直接调用 <code>random</code>。
+    <br><br>灵感来自 FoundationDB、TigerBeetle、Antithesis —— 它们靠这个把“测试”变成了“证明”。
+  </div>
+
+</div>
+
+<script>
+const DATA = {
+  "setup": {
+    "nodes": 4,
+    "balance0": 100,
+    "total": 400,
+    "drop_pct": 30
+  },
+  "v1": {
+    "version": "v1",
+    "found_seed": 0,
+    "raw_size": {
+      "transfers": 5,
+      "drops": 13,
+      "crashes": 0
+    },
+    "shrink_runs": 13,
+    "one_minimal": true,
+    "transfers": [
+      {
+        "id": "t3",
+        "src": 3,
+        "dst": 2,
+        "amount": 10
+      }
+    ],
+    "dropped": [
+      "t3:creditack:0"
+    ],
+    "crashes": [],
+    "violation": {
+      "kind": "money_created",
+      "expected": 400,
+      "actual": 410,
+      "delta": 10
+    },
+    "viz": {
+      "involved": [
+        2,
+        3
+      ],
+      "steps": [
+        {
+          "t": 0,
+          "tag": "SEND",
+          "mid": "t3:debit:0",
+          "kind": "DEBIT",
+          "src": 0,
+          "dst": 3,
+          "bal": {
+            "2": 100,
+            "3": 100
+          }
+        },
+        {
+          "t": 1,
+          "tag": "RECV",
+          "mid": "t3:debit:0",
+          "kind": "DEBIT",
+          "src": 0,
+          "dst": 3,
+          "applied": true,
+          "bal": {
+            "2": 100,
+            "3": 90
+          }
+        },
+        {
+          "t": 1,
+          "tag": "SEND",
+          "mid": "t3:debitack:0",
+          "kind": "DEBIT_ACK",
+          "src": 3,
+          "dst": 0,
+          "bal": {
+            "2": 100,
+            "3": 90
+          }
+        },
+        {
+          "t": 2,
+          "tag": "RECV",
+          "mid": "t3:debitack:0",
+          "kind": "DEBIT_ACK",
+          "src": 3,
+          "dst": 0,
+          "bal": {
+            "2": 100,
+            "3": 90
+          }
+        },
+        {
+          "t": 2,
+          "tag": "SEND",
+          "mid": "t3:credit:0",
+          "kind": "CREDIT",
+          "src": 0,
+          "dst": 2,
+          "bal": {
+            "2": 100,
+            "3": 90
+          }
+        },
+        {
+          "t": 4,
+          "tag": "RECV",
+          "mid": "t3:credit:0",
+          "kind": "CREDIT",
+          "src": 0,
+          "dst": 2,
+          "applied": true,
+          "bal": {
+            "2": 110,
+            "3": 90
+          }
+        },
+        {
+          "t": 4,
+          "tag": "DROP",
+          "mid": "t3:creditack:0",
+          "kind": "CREDIT_ACK",
+          "src": 2,
+          "dst": 0,
+          "bal": {
+            "2": 110,
+            "3": 90
+          }
+        },
+        {
+          "t": 12,
+          "tag": "SEND",
+          "mid": "t3:credit:1",
+          "kind": "CREDIT",
+          "src": 0,
+          "dst": 2,
+          "bal": {
+            "2": 110,
+            "3": 90
+          }
+        },
+        {
+          "t": 13,
+          "tag": "RECV",
+          "mid": "t3:credit:1",
+          "kind": "CREDIT",
+          "src": 0,
+          "dst": 2,
+          "applied": true,
+          "bal": {
+            "2": 120,
+            "3": 90
+          }
+        },
+        {
+          "t": 13,
+          "tag": "SEND",
+          "mid": "t3:creditack:1",
+          "kind": "CREDIT_ACK",
+          "src": 2,
+          "dst": 0,
+          "bal": {
+            "2": 120,
+            "3": 90
+          }
+        },
+        {
+          "t": 14,
+          "tag": "RECV",
+          "mid": "t3:creditack:1",
+          "kind": "CREDIT_ACK",
+          "src": 2,
+          "dst": 0,
+          "bal": {
+            "2": 120,
+            "3": 90
+          }
+        }
+      ],
+      "final": {
+        "2": 120,
+        "3": 90
+      },
+      "total": 410
+    }
+  },
+  "v2_crash": {
+    "version": "v2",
+    "found_seed": 1,
+    "raw_size": {
+      "transfers": 5,
+      "drops": 8,
+      "crashes": 2
+    },
+    "shrink_runs": 9,
+    "one_minimal": true,
+    "transfers": [
+      {
+        "id": "t0",
+        "src": 2,
+        "dst": 1,
+        "amount": 10
+      }
+    ],
+    "dropped": [],
+    "crashes": [
+      {
+        "time": 1,
+        "action": "crash",
+        "actor": 0
+      }
+    ],
+    "violation": {
+      "kind": "money_destroyed",
+      "expected": 400,
+      "actual": 390,
+      "delta": -10
+    },
+    "viz": {
+      "involved": [
+        1,
+        2
+      ],
+      "steps": [
+        {
+          "t": 0,
+          "tag": "SEND",
+          "mid": "t0:debit:0",
+          "kind": "DEBIT",
+          "src": 0,
+          "dst": 2,
+          "bal": {
+            "1": 100,
+            "2": 100
+          }
+        },
+        {
+          "t": 1,
+          "tag": "CRASH",
+          "actor": 0,
+          "bal": {
+            "1": 100,
+            "2": 100
+          }
+        },
+        {
+          "t": 3,
+          "tag": "RECV",
+          "mid": "t0:debit:0",
+          "kind": "DEBIT",
+          "src": 0,
+          "dst": 2,
+          "applied": true,
+          "bal": {
+            "1": 100,
+            "2": 90
+          }
+        },
+        {
+          "t": 3,
+          "tag": "SEND",
+          "mid": "t0:debitack:0",
+          "kind": "DEBIT_ACK",
+          "src": 2,
+          "dst": 0,
+          "bal": {
+            "1": 100,
+            "2": 90
+          }
+        },
+        {
+          "t": 5,
+          "tag": "LOST_TO_CRASHED",
+          "mid": "t0:debitack:0",
+          "kind": "DEBIT_ACK",
+          "src": 2,
+          "dst": 0,
+          "bal": {
+            "1": 100,
+            "2": 90
+          }
+        }
+      ],
+      "final": {
+        "1": 100,
+        "2": 90
+      },
+      "total": 390
+    }
+  },
+  "rates": {
+    "v1_drops": {
+      "fail": 2829,
+      "total": 3000
+    },
+    "v2_drops": {
+      "fail": 0,
+      "total": 3000
+    },
+    "v3_all": {
+      "fail": 0,
+      "total": 3000
+    },
+    "v2_crash": {
+      "fail": 2799,
+      "total": 3000
+    }
+  }
+};
+
+// ---------- helpers ----------
+const $ = s => document.querySelector(s);
+const NODES = DATA.setup.nodes, OTHERS = (NODES - 2) * DATA.setup.balance0, TOTAL = DATA.setup.total;
+
+const SCENES = {
+  v1: {
+    title: "v1 幼稚版：凭空造钱",
+    data: DATA.v1,
+    story: "一笔 10 元转账，唯独那条入账确认丢了。协调者超时重试，账户第二次入账 —— 钱凭空多了 10。",
+  },
+  v2: {
+    title: "v2 幂等版：钱被吞掉",
+    data: DATA.v2_crash,
+    story: "节点已经幂等，丢包再也骗不了它。但协调者在扣款后、入账前崩溃，内存里的转账进度随之蒸发 —— 钱被扣走却永不入账。幂等 ≠ 原子性。",
+  },
+};
+let curKey = "v1", idx = 0, timer = null;
+
+// ---------- build tabs ----------
+const tabsEl = $("#tabs");
+Object.entries(SCENES).forEach(([k,s])=>{
+  const b=document.createElement("button");
+  b.className="tab"+(k===curKey?" on":""); b.textContent=s.title; b.dataset.k=k;
+  b.onclick=()=>{stop();curKey=k;idx=0;syncTabs();render();};
+  tabsEl.appendChild(b);
+});
+function syncTabs(){[...tabsEl.children].forEach(c=>c.classList.toggle("on",c.dataset.k===curKey));}
+
+// ---------- MSC geometry ----------
+function lanesFor(sc){
+  const inv = sc.viz.involved;               // two account ids
+  return [{id:0,label:"协调者"},{id:inv[0],label:"账户 "+inv[0]},{id:inv[1],label:"账户 "+inv[1]}];
+}
+function render(){
+  const S = SCENES[curKey], sc = S.data, steps = sc.viz.steps;
+  $("#seedpill").textContent = "seed "+sc.found_seed+" · 已缩至最小";
+  const lanes = lanesFor(sc);
+  const maxT = Math.max(...steps.map(s=>s.t), 1);
+  const W=480, padL=70, padR=40, topPad=54, rowH=Math.max(24, Math.min(30,(340)/(maxT+1)));
+  const H = topPad + (maxT+1)*rowH + 24;
+  const laneX = lanes.map((_,i)=> padL + i*((W-padL-padR)/(lanes.length-1)));
+  const yOf = t => topPad + t*rowH;
+  const svg = $("#msc");
+  svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
+
+  // sendT lookup by mid
+  const sendT = {};
+  steps.forEach(s=>{ if(s.tag==="SEND") sendT[s.mid]=s.t; });
+
+  let out = "";
+  // defs: arrowheads
+  out += `<defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,0 L8,4 L0,8 Z" fill="var(--blue)"/></marker>
+    <marker id="ahm" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,0 L8,4 L0,8 Z" fill="var(--mut)"/></marker>
+    <marker id="ahd" markerWidth="9" markerHeight="9" refX="8" refY="4" orient="auto">
+      <path d="M0,0 L8,4 L0,8 Z" fill="var(--amber)"/></marker>
+  </defs>`;
+
+  // lane headers + lifelines
+  lanes.forEach((ln,i)=>{
+    out += `<text x="${laneX[i]}" y="26" text-anchor="middle" font-family="var(--mono)" font-size="12" fill="var(--ink)">${ln.label}</text>`;
+    out += `<line x1="${laneX[i]}" y1="34" x2="${laneX[i]}" y2="${H-16}" stroke="var(--line)" stroke-width="1.5"/>`;
+  });
+
+  // draw events up to idx
+  const laneIndex = {}; lanes.forEach((ln,i)=>laneIndex[ln.id]=i);
+  const shown = steps.slice(0, idx);
+  shown.forEach(s=>{
+    if(s.tag==="RECV" || s.tag==="DROP" || s.tag==="LOST_TO_CRASHED"){
+      const x2 = laneX[laneIndex[s.dst]], x1 = laneX[laneIndex[s.src]];
+      const y1 = yOf(sendT[s.mid] ?? s.t), y2 = yOf(s.t);
+      const isReq = (s.kind==="DEBIT"||s.kind==="CREDIT");
+      if(s.tag==="RECV"){
+        const dup = s.applied===true && isDuplicate(steps, s);
+        const col = dup ? "var(--amber)" : (isReq? "var(--blue)":"var(--mut)");
+        const mk = dup? "url(#ahd)" : (isReq? "url(#ah)":"url(#ahm)");
+        out += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="${dup?2.4:1.6}" marker-end="${mk}"/>`;
+        out += label(x1,x2,y1,y2,s.kind, dup?"var(--amber)":"var(--mut)");
+      } else { // DROP
+        const mx=(x1+x2)/2, my=(y1+y2)/2;
+        out += `<line x1="${x1}" y1="${y1}" x2="${mx}" y2="${my}" stroke="var(--red)" stroke-width="1.6" stroke-dasharray="4 3"/>`;
+        out += `<text x="${mx}" y="${my+4}" text-anchor="middle" font-size="13" fill="var(--red)">✗</text>`;
+        out += label(x1,mx,y1,my,s.kind+" 丢失","var(--red)");
+      }
+    } else if(s.tag==="CRASH"||s.tag==="RESTART"){
+      const x = laneX[0], y=yOf(s.t);
+      const col = s.tag==="CRASH"?"var(--red)":"var(--green)";
+      out += `<circle cx="${x}" cy="${y}" r="6" fill="${col}"/>`;
+      out += `<text x="${x+10}" y="${y+4}" font-family="var(--mono)" font-size="11" fill="${col}">${s.tag==="CRASH"?"崩溃":"重启"}</text>`;
+    }
+  });
+  svg.innerHTML = out;
+
+  // side balances
+  const cur = shown.length? shown[shown.length-1] : {bal:Object.fromEntries(sc.viz.involved.map(n=>[String(n),DATA.setup.balance0]))};
+  const bal = cur.bal;
+  const total = sc.viz.involved.reduce((a,n)=>a+bal[String(n)],0) + OTHERS;
+  const side = $("#side");
+  let sh = "";
+  sc.viz.involved.forEach(n=>{
+    const prev = idx>1? balAt(steps, idx-2, n): DATA.setup.balance0;
+    const changed = bal[String(n)]!==prev;
+    sh += `<div class="acct"><div class="lab">账户 ${n}</div><div class="val ${changed?'flash':''}">${bal[String(n)]}</div></div>`;
+  });
+  const bad = total!==TOTAL, done = idx>=steps.length;
+  sh += `<div class="total ${bad?'bad':(done?'good':'')}"><div class="lab">全网总额 / 应为 ${TOTAL}</div><div class="val">${total}</div></div>`;
+  side.innerHTML = sh;
+
+  // caption
+  const cap = $("#caption");
+  const last = shown[shown.length-1];
+  cap.className = "caption"+(bad?" bad":"");
+  if(!last){ cap.innerHTML = `<span class="t">t=0</span> · 初始状态：每个账户 100 元，全网 ${TOTAL} 元。点“下一步”。`; }
+  else { cap.innerHTML = `<span class="t">t=${last.t}</span> · ${describe(last, steps)}` + (done? `<br><b style="color:${bad?'var(--red)':'var(--green)'}">${bad? '✗ 违规：'+SCENES[curKey].data.violation.delta+' 元 · '+S.story : '✓ 守恒'}</b>`:""); }
+
+  $("#prev").disabled = idx<=0;
+  $("#next").disabled = idx>=steps.length;
+}
+
+function isDuplicate(steps, s){
+  // a RECV DEBIT/CREDIT is a duplicate apply if an earlier RECV of same txn+phase applied
+  const [txn,phase] = s.mid.split(":");
+  let count=0;
+  for(const x of steps){ if(x===s) break;
+    if(x.tag==="RECV"&&x.applied){const[a,b]=x.mid.split(":"); if(a===txn&&b===phase) count++;} }
+  return count>=1;
+}
+function balAt(steps, i, n){ for(let k=i;k>=0;k--){ if(steps[k].bal) return steps[k].bal[String(n)]; } return DATA.setup.balance0; }
+function label(x1,x2,y1,y2,txt,col){
+  const mx=(x1+x2)/2, my=(y1+y2)/2 - 5;
+  return `<text x="${mx}" y="${my}" text-anchor="middle" font-family="var(--mono)" font-size="10.5" fill="${col}">${txt}</text>`;
+}
+function describe(s, steps){
+  if(s.tag==="SEND") return `发出 <b>${s.kind}</b>（${s.src===0?"协调者":"账户"+s.src} → 账户${s.dst}）`;
+  if(s.tag==="RECV"){
+    if(s.kind==="DEBIT") return `账户 ${s.dst} 扣款并回执`;
+    if(s.kind==="CREDIT") return isDuplicate(steps,s)? `账户 ${s.dst} <b style="color:var(--amber)">再次入账（重复！）</b>` : `账户 ${s.dst} 入账并回执`;
+    return `协调者收到 ${s.kind}`;
+  }
+  if(s.tag==="DROP") return `<b style="color:var(--red)">${s.kind} 在网络里丢失</b>`;
+  if(s.tag==="LOST_TO_CRASHED") return `<b style="color:var(--red)">${s.kind} 无处可送 —— 协调者已崩溃</b>，这笔转账再没人推进`;
+  if(s.tag==="CRASH") return `<b style="color:var(--red)">协调者崩溃</b>，内存里的转账进度被清空`;
+  if(s.tag==="RESTART") return `协调者重启，但没有恢复日志 —— 已经忘了这笔转账`;
+  return s.tag;
+}
+
+// ---------- controls ----------
+function step(d){ const n=SCENES[curKey].data.viz.steps.length; idx=Math.max(0,Math.min(n,idx+d)); render(); }
+function stop(){ if(timer){clearInterval(timer);timer=null;$("#play").textContent="▶ 自动播放";} }
+$("#next").onclick=()=>{stop();step(1);};
+$("#prev").onclick=()=>{stop();step(-1);};
+$("#reset").onclick=()=>{stop();idx=0;render();};
+$("#play").onclick=()=>{
+  if(timer){stop();return;}
+  const n=SCENES[curKey].data.viz.steps.length;
+  if(idx>=n) idx=0;
+  $("#play").textContent="⏸ 暂停";
+  timer=setInterval(()=>{ if(idx>=n){stop();return;} step(1); },900);
+};
+
+// ---------- shrink section ----------
+(function(){
+  const v1=DATA.v1;
+  const raw=v1.raw_size, el=$("#shrink");
+  el.innerHTML =
+    `<div class="blob"><div class="big">${raw.transfers} 转账 · ${raw.drops} 丢包</div><div class="cap">seed ${v1.found_seed} 撞到的原始失败场景</div></div>`+
+    `<div class="arrow">→</div>`+
+    `<div class="blob mini"><div class="big">${v1.transfers.length} 转账 · ${v1.dropped.length} 丢包</div><div class="cap">${v1.shrink_runs} 次候选运行后 · 1-minimal</div></div>`;
+  $("#shrinknote").innerHTML =
+    `最小复现：<code>${v1.transfers.map(t=>`t${t.id.slice(1)}: ${t.amount}元 账户${t.src}→${t.dst}`).join(", ")}</code>，`+
+    `唯一丢的消息是 <code>${v1.dropped[0]}</code>（那条入账确认）。删掉任何剩下的元素，bug 都会消失 —— 缩小器还证明了：`+
+    `<b>在 v2 的宕机 bug 里，缩小器把所有丢包连同那次多余的重启一起删光，最小复现只剩一次崩溃</b>。DST 不只告诉你 bug 在哪，还告诉你什么是无关的。`;
+})();
+
+// ---------- rates section ----------
+(function(){
+  const r=DATA.rates, box=$("#bars");
+  const rows=[
+    {n:"v1 幼稚 · 仅丢包", d:r.v1_drops},
+    {n:"v2 幂等 · 仅丢包", d:r.v2_drops},
+    {n:"v2 幂等 · 丢包 + 宕机", d:r.v2_crash},
+    {n:"v3 持久化 · 丢包 + 宕机", d:r.v3_all},
+  ];
+  box.innerHTML = rows.map(row=>{
+    const pct = 100*row.d.fail/row.d.total;
+    const col = row.d.fail===0? "var(--green)":"var(--red)";
+    return `<div class="bar"><div class="row"><span>${row.n}</span><span class="n">${row.d.fail} / ${row.d.total} 违规</span></div>
+      <div class="track"><div class="fill" style="width:0%;background:${col}" data-w="${Math.max(pct,row.d.fail===0?100:pct)}" data-zero="${row.d.fail===0}"></div></div></div>`;
+  }).join("");
+  // animate: zero-fail bars fill green fully; others fill red to pct
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    box.querySelectorAll(".fill").forEach(f=>{
+      const zero=f.dataset.zero==="true";
+      f.style.width = zero? "100%" : f.dataset.w+"%";
+    });
+  }));
+})();
+
+render();
+</script>
+</body>
+</html>
